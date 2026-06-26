@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MiniSheet — a tiny spreadsheet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <div class="titlebar">
+    <span class="mark">MiniSheet</span>
+    <span class="sub">a tiny spreadsheet engine — HTML/CSS/JS only</span>
+  </div>
+
+  <div class="formula-bar">
+    <div class="cell-tag" id="active-cell-tag">A1</div>
+    <div class="fx-icon">fx</div>
+    <input type="text" id="formula-input" autocomplete="off" spellcheck="false" placeholder="Enter a value, text, or a formula starting with =">
+  </div>
+  <div class="status-msg" id="status-msg"></div>
+
+  <div class="grid-scroll" id="grid-scroll">
+    <table class="sheet" id="sheet"></table>
+  </div>
+
+  <div class="footer">
+    <span class="funcs">Functions: <code>SUM</code> <code>AVERAGE</code> <code>MIN</code> <code>MAX</code> <code>COUNT</code> · Ranges: <code>A1:A5</code> · Try: <code>=SUM(A1:A5)*2</code></span>
+    <span>Enter / Tab to confirm · Esc to cancel · Arrows to move</span>
+  </div>
+
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>
