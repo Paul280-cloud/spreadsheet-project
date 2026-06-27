@@ -16,6 +16,11 @@
      5. UI / VIEW              - building the grid, the formula bar,
                                   selection, keyboard navigation, etc.
 
+   FEATURE: LOCALSTORAGE PERSISTENCE
+   - Auto-saves after every edit
+   - Loads saved data on page refresh
+   - Includes a "Clear All" button to start fresh
+
    Nothing outside the MODEL layer is allowed to know about formulas
    directly, and nothing outside the UI layer touches the DOM. That
    separation is what keeps this manageable.
@@ -127,6 +132,62 @@
   function clearDependsOn(addr) {
     setDependsOn(addr, new Set());
     dependsOn.delete(addr);
+  }
+
+  /* ===================================================================
+     LOCALSTORAGE PERSISTENCE LAYER
+     ===================================================================
+     
+     I'm adding localStorage to save the spreadsheet automatically.
+     This way, if the user refreshes the page, their data is still there.
+     I store rawContents as JSON so I can rebuild the entire sheet on load.
+     =================================================================== */
+
+  const STORAGE_KEY = "minisheet_data";
+
+  // Save all cell contents to localStorage
+  // I call this after every edit so no work is lost
+  function saveToStorage() {
+    try {
+      // I convert the Map to a plain object so JSON.stringify works
+      const dataToSave = {};
+      for (const [addr, content] of rawContents) {
+        dataToSave[addr] = content;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+    } catch (e) {
+      // Storage might be full or disabled, but we don't crash — just log it
+      console.warn("Could not save to localStorage:", e);
+    }
+  }
+
+  // Load saved data from localStorage on startup
+  // I rebuild the rawContents map from the stored JSON
+  function loadFromStorage() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return false; // Nothing saved yet
+      
+      const data = JSON.parse(saved);
+      // I populate rawContents with the saved data
+      for (const [addr, content] of Object.entries(data)) {
+        rawContents.set(addr, content);
+      }
+      return true; // Successfully loaded
+    } catch (e) {
+      console.warn("Could not load from localStorage:", e);
+      return false;
+    }
+  }
+
+  // Clear all data from storage and spreadsheet
+  // I call this when the user clicks the "Clear All" button
+  function clearAllData() {
+    rawContents.clear();
+    computed.clear();
+    dependsOn.clear();
+    dependents.clear();
+    localStorage.removeItem(STORAGE_KEY);
   }
 
   /* ===================================================================
@@ -472,6 +533,7 @@
       computed.set(addr, { value: raw, error: null });
     }
   }
+
   // Collects `start` plus every cell reachable by following `dependents`
   // edges (i.e. everything downstream that could be affected).
   function collectAffected(start) {
@@ -568,6 +630,7 @@
   const activeCellTag = document.getElementById("active-cell-tag");
   const statusMsg = document.getElementById("status-msg");
   const gridScroll = document.getElementById("grid-scroll");
+  const clearBtn = document.getElementById("clear-btn");
 
   let selected = { row: 0, col: 0 };
   let editingAddr = null;       // addr currently being typed into (inline editor), or null
@@ -701,6 +764,7 @@
       if (td) td.classList.add("precedent");
     }
   }
+
   function clearPrecedentHighlight() {
     document.querySelectorAll(".cell.precedent").forEach((el) => el.classList.remove("precedent"));
   }
@@ -790,6 +854,10 @@
     const { error } = getComputed(addr);
     setStatus(error ? describeError(error) : "");
     formulaInput.classList.toggle("has-error", !!error);
+
+    // I'm saving to localStorage after every edit
+    // This way the user's work is never lost if they refresh
+    saveToStorage();
   }
 
   function describeError(code) {
@@ -850,6 +918,9 @@
         // fresh edit, replacing the cell's contents — this matches how
         // Excel/Sheets behave.
         if (!focusIsFormulaBar && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          // I prevent the default so the character doesn't get typed twice
+          // This is important for smooth UX when starting to type
+          e.preventDefault();
           beginEdit(selected.row, selected.col, e.key);
         }
     }
@@ -861,34 +932,49 @@
       formulaInput.blur();
     }
   });
+
   formulaInput.addEventListener("change", () => {
     applyEdit(addressKey(selected.row, selected.col), formulaInput.value);
   });
 
+  // --- Clear All Button ------------------------------------------------
+  // I'm adding a button to clear all data and reset the spreadsheet
+  // This is useful if the user wants to start fresh
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      // I ask for confirmation so they don't accidentally lose work
+      if (confirm("Are you sure? This will delete all data and cannot be undone.")) {
+        clearAllData();
+        renderAll();
+        selectCell(0, 0);
+        setStatus("All data cleared");
+      }
+    });
+  }
+
   // --- Boot --------------------------------------------------------------
-  function loadDemoData() {
-    const demo = {
-      A1: "12", A2: "8", A3: "5", A4: "21",
-      B1: "Quarter", B2: "Revenue", B3: "Costs", B4: "Profit",
-      C2: "=A1*100", C3: "=A2*100", C4: "=C2-C3",
-      D1: "Total units", D2: "=SUM(A1:A4)",
-      D4: "Avg unit", D5: "=AVERAGE(A1:A4)",
-      F1: "Try editing A1 — watch C2, C4 and D2 update.",
-    };
-    for (const [addr, val] of Object.entries(demo)) {
-      rawContents.set(addr, val);
-    }
-    // Recompute everything once, in a safe order: plain values first,
+  function boot() {
+    buildGrid();
+    
+    // I try to load saved data first
+    // If there's nothing saved, this returns false and we proceed normally
+    const loaded = loadFromStorage();
+    
+    // I recompute everything once, in a safe order: plain values first,
     // then anything else, repeated until stable. Simpler than a full
     // topo sort for a one-time initial load.
     for (let pass = 0; pass < 5; pass++) {
-      for (const addr of rawContents.keys()) recomputeCell(addr);
+      for (let r = 0; r < NUM_ROWS; r++) {
+        for (let c = 0; c < NUM_COLS; c++) {
+          recomputeCell(addressKey(r, c));
+        }
+      }
     }
+    
+    renderAll();
+    selectCell(0, 0);
   }
 
-  buildGrid();
-  loadDemoData();
-  renderAll();
-  selectCell(0, 0);
+  boot();
 
 })();

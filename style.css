@@ -243,6 +243,7 @@ td.cell.error-cell .cell-inner{
   color:var(--ink-soft);
   flex-shrink:0;
   background:var(--paper);
+  gap:20px;
 }
 .footer code{
   font-family:var(--mono);
@@ -251,6 +252,36 @@ td.cell.error-cell .cell-inner{
   padding:1px 5px;
 }
 .footer .funcs{ color:var(--ink-soft); }
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+/* Clear button styling */
+.clear-button {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  padding: 6px 12px;
+  border: 1px solid var(--grid-line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.clear-button:hover {
+  background: var(--error-soft);
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.clear-button:active {
+  transform: scale(0.98);
+}
 
 ::-webkit-scrollbar{ width:12px; height:12px; }
 ::-webkit-scrollbar-track{ background:var(--paper); }
